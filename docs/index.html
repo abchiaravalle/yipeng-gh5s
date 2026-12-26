@@ -32,7 +32,7 @@
   "codeRepository": "https://github.com/d3n3m4/yipeng-gh5s",
   "license": "https://opensource.org/licenses/MIT",
   "image": "https://d3n3m4.github.io/yipeng-gh5s/media/yipeng-hero.jpg",
-  "description": "Open-source custom cinema firmware for Panasonic Lumix DC-GH5S (V2.5) with 1-click Temporary (RAM) and Permanent Always-On WebUSB installation, Full-Sensor 3:2 Open Gate 10-bit 4:2:2 video and 14-bit RAW stills, live Venus ISP Organic Detail Bypass, YUV False Color, 60fps Luma Waveform, 3D Film LUTs, and 24-bit LPCM audio."
+  "description": "Open-source custom cinema firmware for Panasonic Lumix DC-GH5S (V2.5) with 1-click Temporary (RAM) and Permanent Always-On WebUSB installation, Full-Sensor 3:2 Open Gate 10-bit 4:2:2 video and 14-bit RAW stills, live Venus ISP Organic Detail Bypass, YUV False Color, Real-Time Luma Waveform, 3D Film LUTs, and 24-bit LPCM audio."
 }
 </script>
 <style>
@@ -510,7 +510,7 @@
     <h2>1. Enter USB Service Mode <span class="sub">DC-GH5S V2.5 · USB 04DA:2370</span></h2>
     <ol class="steps">
       <li>Update your GH5S to official Panasonic firmware <strong>V2.5</strong> first, and insert a charged battery.</li>
-      <li>The installer requires the GH5S USB service interface. A yellow triangle alone does not confirm that the USB interface is available.</li>
+      <li>Turn the camera <strong>OFF</strong>, then hold <span class="kbd">AF/AE LOCK</span> + <span class="kbd">PLAY ▶</span> while switching it <strong>ON</strong>. If the camera offers a firmware update instead, decline it, delete the firmware <code>.bin</code> file from the SD card, and try again. <em>(A yellow triangle alone does not confirm that the USB service interface is available.)</em></li>
       <li>Connect the GH5S to your computer via USB-C. In the camera menu, keep USB Mode on <strong>PC (Tether)</strong> or <strong>Select on connection → PC</strong>.</li>
       <li>Click <strong>Connect GH5S</strong> below and pick the Panasonic camera in Chrome's popup.</li>
     </ol>
@@ -567,7 +567,7 @@
         <input type="checkbox" id="optOsd" checked>
         <span>
           <span class="title">Yi Peng Cinema OS v6.3 (Fn4 / Q.MENU)</span>
-          <span class="desc">39 live controls across 5 scrollable tabs + ★ HOME Cockpit (ARRI MVF-2 touch UI): Autonomous FHD 12-bit RAW Video (1080p &amp; centered 800p 2.40 Scope .YPR with live AE/WB to exFAT SD), Always-On Wi-Fi RTOS Bridge, Separate Video/Photo Aspect, Live Codec/Quality (ALL-I ↔ LongG &amp; RAW/JPG), 1-Press High-Res RAW Burst v2, Live ISP Detail Bypass, 10-bit MEMOCON False Color &amp; 60 fps Luma Waveform, Live WB, 18 Cinema / OG / M43 Guides, [DISP] Spotlight Help &amp; 86% Naked SET Preview</span>
+          <span class="desc">39 live controls across 5 scrollable tabs + ★ HOME Cockpit (ARRI MVF-2 touch UI): Autonomous FHD 12-bit RAW Video (1080p &amp; centered 800p 2.40 Scope .YPR with live AE/WB to exFAT SD), Always-On Wi-Fi RTOS Bridge, Separate Video/Photo Aspect, Live Codec/Quality (ALL-I ↔ LongG &amp; RAW/JPG), 1-Press High-Res RAW Burst v2, Live ISP Detail Bypass, 10-bit MEMOCON False Color &amp; Real-Time Luma Waveform, Live WB, 18 Cinema / OG / M43 Guides, [DISP] Spotlight Help &amp; 86% Naked SET Preview</span>
         </span>
       </label>
       <label class="opt" id="wrap1x1">
@@ -717,7 +717,7 @@
     <div class="support-row">
       <div class="support-copy">
         <p><strong>Yi Peng</strong> represents hundreds of hours of clean-room ARM &amp; Venus Engine 10 reverse engineering — shared <strong>100% free &amp; MIT open-source</strong>, with <strong>zero paywalls, zero license keys, and zero subscriptions</strong>.</p>
-        <p class="sub-note">If Yi Peng gave your GH5S a second life, a one-time coffee on Ko-fi or a Patreon pledge directly funds ongoing R&amp;D (internal 12-bit RAW) and test hardware for future Lumix bodies (S5IIX, GH5, G9…).</p>
+        <p class="sub-note">If Yi Peng gave your GH5S a second life, a one-time coffee on Ko-fi or a Patreon pledge directly funds ongoing R&amp;D (internal 4K 12-bit RAW) and test hardware for future Lumix bodies (S5IIX, GH5, G9…).</p>
       </div>
       <div class="support-btns">
         <a class="btn-link kofi" href="https://ko-fi.com/denema" target="_blank" rel="noopener">Buy a Coffee on Ko-fi</a>
@@ -727,7 +727,7 @@
   </section>
 
   <footer>
-    <span><a href="https://github.com/d3n3m4/yipeng-gh5s" target="_blank" rel="noopener">github.com/d3n3m4/yipeng-gh5s</a> · MIT License · Support: <a href="https://ko-fi.com/denema" target="_blank" rel="noopener">Ko-fi</a> · <a href="https://www.patreon.com/cw/d3n3m4" target="_blank" rel="noopener">Patreon</a></span>
+    <span><a href="https://github.com/d3n3m4/yipeng-gh5s" target="_blank" rel="noopener">github.com/d3n3m4/yipeng-gh5s</a> · MIT License · Menu font: Noto Sans (<a href="OFL-NotoSans.txt">OFL 1.1</a>) · Support: <a href="https://ko-fi.com/denema" target="_blank" rel="noopener">Ko-fi</a> · <a href="https://www.patreon.com/cw/d3n3m4" target="_blank" rel="noopener">Patreon</a></span>
     <span>Tip: Once installed, unplug USB and press <strong>Fn4 / Delete</strong> to open Yi Peng Cinema Menu.</span>
   </footer>
 </div>
@@ -1293,7 +1293,7 @@
       ) {
         throw new Error(
           `Not in USB Service Mode (interface ${alt.interfaceClass.toString(16)}/${alt.interfaceSubclass.toString(16)}/${alt.interfaceProtocol.toString(16)}). ` +
-          `The connected camera did not expose the expected USB service interface.`
+          `Turn the camera OFF, hold AF/AE LOCK + PLAY while switching it ON, then reconnect USB.`
         );
       }
       await this.dev.claimInterface(0);

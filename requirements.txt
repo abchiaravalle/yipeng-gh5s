@@ -1,3 +1,6 @@
-# Offline patch generation, UPD building, and verification require ONLY Python 3.10+ stdlib.
-# Optional: PyUSB is only needed for live volatile-RAM testing via USB Service Mode (04da:2370).
+# Patch generation and .UPD building need only the Python 3.10+ standard library.
+# PyUSB: live camera commands over USB Service Mode (04da:2370).
 pyusb>=1.2.1
+# NumPy + Pillow: offline self-test, tools/superres_rw2.py, tools/ypr2dng.py, tools/bayer_log_codec.py.
+numpy
+Pillow

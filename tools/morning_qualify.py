@@ -46,7 +46,7 @@ Prérequis : batterie chargée (> 50 %), boîtier allumé en USB Service Mode (0
         - Menu Fn4 (Yi Peng OS v5.0) :
             * Onglet 1 CAPTEUR : Rafale High-Res 1-appui (6 / 8 / 12 RAW Open Gate avec pause anti-choc 100 ms & bascule auto Rafale H même sur [S]).
             * Onglet 2 COULEUR : Bypass ISP Ciné (Stock / Organic 0-Shp / Pure 0-Shp+0-NR même en V-Log L !), Balance des blancs directe + MENU/SET (aperçu 86 % nu).
-            * Onglet 3 ASSIST  : False Color (V-Log L / Rec.709), Waveform Luma 60 fps, Guides Ana 2.0x/1.5x/1.33x, AF/Peaking.
+            * Onglet 3 ASSIST  : False Color (V-Log L / Rec.709), Waveform Luma temps réel, Guides Ana 2.0x/1.5x/1.33x, AF/Peaking.
 
   3) [Optionnel] Test RAM volatile — Enveloppe maximale 4144x2768 (11.47 MP .RW2) :
        python3 tools/morning_qualify.py step3-ram-max-raw

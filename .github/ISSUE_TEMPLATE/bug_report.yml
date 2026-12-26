@@ -1,0 +1,50 @@
+name: Bug report
+description: Something does not work with Yi Peng on a GH5S
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If **Open Gate** does not record, check two settings first: Mode Dial on **Creative Video (🎥M)**, and Rec Quality on **4K/A 10-bit 4:2:2** at 23.98p, 24.00p, or 25.00p.
+  - type: input
+    id: version
+    attributes:
+      label: Yi Peng version
+      placeholder: v6.3
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install mode
+      options:
+        - Temporary (RAM)
+        - Always On (Permanent)
+        - Not installed (connection or install problem)
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer and browser (or Python CLI)
+      placeholder: Windows 11, Chrome
+  - type: input
+    id: settings
+    attributes:
+      label: Camera settings
+      description: Mode Dial position, Rec Quality, Sensor Format, Photo Style
+      placeholder: Creative Video M, 4K/A 10-bit 4:2:2 25p, Open Gate, V-Log L
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens, and what did you expect?
+      description: Steps to reproduce help a lot. Photos of the camera screen are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Installer log
+      description: Copy the "Live Activity Log" from the installer page.
+      render: text

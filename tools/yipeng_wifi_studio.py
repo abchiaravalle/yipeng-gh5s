@@ -16,7 +16,7 @@ Features:
     `postboot4` via `/cam.cgi` `YP_...` + `getinfo&type=lens`): live control of all 9 LUT banks
     (`Portra 400`, `Fuji Classic Chrome / Eterna / Classic Neg / Nostalgic Neg`, `Kodachrome 64`,
     `CineStill 800T`, `Kodak 2383`, wireless `.YP3` 3D LUT upload), False Color (`Rec.709` /
-    `V-Log L`), Luma Waveform 60 fps, all 19 Cinema/Anamorphic Guides, Venus Organic/Pure ISP,
+    `V-Log L`), real-time Luma Waveform, all 18 Cinema/Anamorphic Guides, Venus Organic/Pure ISP,
     High-Res RAW Burst mode, and real-time Spot IRE % telemetry!
   - Optional fallback to legacy `wifi_web/yipeng.cgi` if installed on `rootfs1`.
   - `--demo` mode for offline UI preview and `--self-test` for automated CI verification.
@@ -797,7 +797,7 @@ input[type=file] { font-size:12px; color:var(--dim); width:100%; margin-top:4px;
       <button onclick="cmd('set_iso','12800')">ISO 12800</button>
     </div>
 
-    <h3>Scopes, Organic ISP &amp; 19 Cinema Guides (Always-On RTOS)</h3>
+    <h3>Scopes, Organic ISP &amp; 18 Cinema Guides (Always-On RTOS)</h3>
     <div class="btns">
       <button onclick="cmd('set_fc','0')">FC OFF</button>
       <button onclick="cmd('set_fc','1')">FC Rec.709</button>
