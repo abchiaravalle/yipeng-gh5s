@@ -16,8 +16,11 @@ Architecture (inspired by S5 Unlocker, adapted to GH5S V2.5):
         -> Its LOAD header writes an 8-byte one-shot trampoline at `Task 240` entry
            (0x0608B8F8, 4-byte aligned, post-boot UI task, decoupled from postboot5 USB).
   - Safety guarantees:
-      1. `PB4_LOADER` immediately restores the 8 stock bytes at 0x0608B8F8 before doing
-         anything else, verifies DJB2-XOR digests of both postboot4 and postboot3, and
+      1. `PB4_LOADER` first waits (bounded up to 512 Task 240 ticks) until Panasonic's
+         Stage-4 loader sets bits 0x6000 in shared SRAM `[0x7C0151FC]` (proving `postboot5`
+         is 100% loaded and cache-flushed), executing the 4 displaced stock instructions
+         inline while deferring. Once ready, it immediately restores the 8 stock bytes at
+         0x0608B8F8, verifies DJB2-XOR digests of both postboot4 and postboot3, and
          pre-flights EVERY stock halfword in the hook table before mutating any RAM.
          On any mismatch, it aborts cleanly with 0 bytes patched (100% stock boot).
       2. The USB flash helper stub (`build_flash_op80_helper`) hardcodes a strict flash
@@ -78,11 +81,17 @@ BOOT_HOOK_VA = 0x0608B8F8
 BOOT_HOOK_STOCK_W0 = 0x2500B5F0     # push {r4, r5, r6, r7, lr}; movs r5, #0
 BOOT_HOOK_STOCK_W1 = 0xB08968C7     # ldr r7, [r0, #12]; sub sp, #36
 
+# Stage-4 (`postboot5`) cold-boot completion bitmask in shared on-chip SRAM (>= 0x40000000, read directly!)
+PB5_DONE_MASK_VA = 0x7C0151FC       # Panasonic boot-stage bitmask updated by program:0x0614BF80
+PB5_DONE_MASK_LIT_VA = 0x0614BFA0   # ROM literal holding 0x7C0151FC (verified V2.5 anchor)
+PB5_DONE_STAGE4_BITS = 0x6000       # bits 13 & 14: set strictly AFTER 0x0614BE30(4) + dcache_clean(9) + icache_inval()
+PB4_MAX_DEFER_TICKS = 512           # safety valve (~5 s): disarm hook & abort cleanly if Stage 4 stalls
+
 # postboot4 internal fixed offsets
 PB4_OFF_RAN_FLAG = 0x001C           # u32: 0 in flash -> 1 in RAM after first boot run
 PB4_OFF_TRAMPOLINE = 0x0020         # 8B copied to BOOT_HOOK_VA by Panasonic LOAD handler
 PB4_OFF_META = 0x0028               # 24B metadata header (magic, flags, end_va, digest, pb3_end, pb3_digest)
-PB4_OFF_TELEM = 0x0040              # 16B runtime telemetry (rc, applied_cnt, fail_addr, fail_actual)
+PB4_OFF_TELEM = 0x0040              # 16B runtime telemetry (rc, applied_cnt, fail_addr, fail_actual_or_defer_cnt)
 PB4_OFF_LOADER = 0x0050             # Thumb-2 boot applier code (covered by pb4_digest!)
 PB4_OFF_TABLES = 0x0300             # Hook table followed by passive run table (covered by pb4_digest!)
 
@@ -166,13 +175,16 @@ def build_pb4_boot_loader() -> bytes:
 
     Strict invariants:
       - Preserves ALL registers {r0..r12, lr} and CPSR IRQ state (8-byte stack aligned).
-      - Restores original 8 bytes at BOOT_HOOK_VA (0x0608B8F8) FIRST before any check.
+      - Defers cleanly (leaving BOOT_HOOK_VA armed, bounded to PB4_MAX_DEFER_TICKS) while
+        Panasonic Stage 4 (`postboot5`) is still loading (`([0x7C0151FC] & 0x6000) != 0x6000`),
+        executing the 4 displaced stock instructions of 0x0608B8F8..0x0608B8FE inline.
+      - Once Stage 4 is complete, immediately restores original 8 bytes at BOOT_HOOK_VA (0x0608B8F8).
       - Verifies PB4 magic & DJB2-XOR digest over [PB4_LOADER_VA .. payload_end_va).
       - If PB3_END_VA != 0, verifies PB3 magic & DJB2-XOR digest over [PB3_RAM_BASE+0x20 .. pb3_end_va).
       - Pre-flights EVERY coalesced hook's stock value BEFORE mutating any RAM.
       - Copies passive runs (including zero-fill runs) and writes hooks atomically with IRQs OFF.
       - Flushes D-cache via SMP-broadcast DCCIMVAC + FN_CLEAN_DCACHE_ALL + I-cache/BTB invalidate.
-      - Returns seamlessly to BOOT_HOOK_VA | 1 via `ldr.w pc, [pc, #0]` (works across >16 MiB!).
+      - Returns seamlessly to BOOT_HOOK_VA | 1 (or BOOT_HOOK_VA + 8 | 1 while deferring) via `ldr.w pc`.
     """
     tb = ThumbBuilder(PB4_LOADER_VA)
 
@@ -184,7 +196,35 @@ def build_pb4_boot_loader() -> bytes:
     tb.hw(0xF04B, 0x0C80)               # orr.w r12, r11, #128
     tb.hw(0xF38C, 0x8100)               # msr CPSR_c, r12
 
+    # Step 0: Stage-4 (`postboot5`) cold-boot readiness gate (BEFORE disarming BOOT_HOOK_VA!)
+    #   Task 240 (0x0608B8F8) can execute while program:0x0614882A is still yielding on RTOS
+    #   semaphore 0xDD during Stage-4 NAND flash_read of postboot5 (0x07760000..0x07820000).
+    #   While ran_flag == 0 and ([0x7C0151FC] & 0x6000) != 0x6000 (max 512 ticks), keep
+    #   BOOT_HOOK_VA armed and execute the 4 displaced stock instructions inline.
+    tb.mov32(4, PB4_RAN_FLAG_VA)        # live through Step 1 -> reused in Step 2
+    tb.mov32(6, PB4_TELEM_VA)           # live through Step 1 -> reused in Steps 2..9
+    tb.ldr(0, 4, 0)
+    tb.cbz(0, "check_pb5_ready")
+    tb.b("pb5_ready")                   # ran_flag != 0: fall through to Step 1 safety disarm -> exit_restore
+
+    tb.label("check_pb5_ready")
+    tb.mov32(0, PB5_DONE_MASK_VA)       # 0x7C0151FC (>= 0x40000000 shared SRAM, NEVER +0x80000000!)
+    tb.ldr(0, 0, 0)
+    tb.hw(0xF3BF, 0x8F5F)               # dmb sy (order postboot5 reads after observing Stage-4 bits)
+    tb.movw(1, PB5_DONE_STAGE4_BITS)
+    tb.hw(0x4381)                       # bics r1, r0 -> Z=1 iff ALL bits of 0x6000 are set
+    tb.b("pb5_ready", cond="eq")
+
+    # Stage 4 not complete yet: bump bounded retry counter in telem[+12] (below PB4_LOADER_VA -> outside pb4_digest)
+    tb.ldr(2, 6, 12)
+    tb.adds_imm3(2, 2, 1)
+    tb.str_(2, 6, 12)
+    tb.cmp_w(2, PB4_MAX_DEFER_TICKS)
+    tb.b("pb5_ready", cond="hs")        # safety valve: disarm hook & abort cleanly if Stage 4 stalls
+    tb.b_w("defer_stock")
+
     # Step 1: IMMEDIATELY restore stock 8 bytes at BOOT_HOOK_VA (0x0608B8F8) + flush cache
+    tb.label("pb5_ready")
     tb.mov32(0, BOOT_HOOK_VA)
     tb.mov32(1, BOOT_HOOK_STOCK_W0)
     tb.mov32(2, BOOT_HOOK_STOCK_W1)
@@ -201,8 +241,7 @@ def build_pb4_boot_loader() -> bytes:
     tb.hw(0xF3BF, 0x8F4F)               # dsb sy
     tb.hw(0xF3BF, 0x8F6F)               # isb sy
 
-    # Step 2: One-shot guard (`ran_flag` @ 0x0774001C)
-    tb.mov32(4, PB4_RAN_FLAG_VA)
+    # Step 2: One-shot guard (`ran_flag` @ 0x0774001C; r4 = PB4_RAN_FLAG_VA, r6 = PB4_TELEM_VA from Step 0)
     tb.ldr(0, 4, 0)
     tb.cbz(0, "first_run")
     tb.b_w("exit_restore")
@@ -213,7 +252,6 @@ def build_pb4_boot_loader() -> bytes:
 
     # r5 = PB4_META_VA (0x07740028), r6 = PB4_TELEM_VA (0x07740040)
     tb.mov32(5, PB4_META_VA)
-    tb.mov32(6, PB4_TELEM_VA)
 
     # Step 3: Verify PB4 magic & DJB2-XOR digest over [PB4_LOADER_VA .. payload_end_va)
     tb.ldr(0, 5, 0)                     # r0 = meta.magic
@@ -405,13 +443,31 @@ def build_pb4_boot_loader() -> bytes:
     tb.label("abort_rc")
     tb.str_(0, 6, 0)                    # telem.rc
 
-    # Step 10: Restore IRQs, restore all 14 registers, and jump to restored BOOT_HOOK_VA | 1!
-    tb.label("exit_restore")
+    # Step 10: Restore IRQs, restore all 14 registers, and branch to restored BOOT_HOOK_VA | 1
+    #   or (while deferring Stage 4) execute the 4 displaced stock instructions and resume at BOOT_HOOK_VA + 8 | 1.
+    tb.align4()
+    exit_va = tb.label("exit_restore")
     tb.hw(0xF38B, 0x8100)               # msr CPSR_c, r11
     tb.pop([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], lr=True)
-    tb.align4()
-    tb.hw(0xF8DF, 0xF000)               # ldr.w pc, [pc, #0]
+    tb.hw(0xF8DF, 0xF014)               # ldr.w pc, [pc, #20] -> lit_pool + 0 (BOOT_HOOK_VA | 1)
+
+    defer_va = tb.label("defer_stock")
+    tb.hw(0xF38B, 0x8100)               # msr CPSR_c, r11
+    tb.pop([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], lr=True)
+    # Displaced non-PC-relative stock instructions of 0x0608B8F8..0x0608B8FE:
+    #   push {r4, r5, r6, r7, lr}; movs r5, #0; ldr r7, [r0, #12]; sub sp, #36  (-56 B, 8B aligned)
+    tb.hw(
+        BOOT_HOOK_STOCK_W0 & 0xFFFF,
+        (BOOT_HOOK_STOCK_W0 >> 16) & 0xFFFF,
+        BOOT_HOOK_STOCK_W1 & 0xFFFF,
+        (BOOT_HOOK_STOCK_W1 >> 16) & 0xFFFF,
+    )
+    tb.hw(0xF8DF, 0xF004)               # ldr.w pc, [pc, #4]  -> lit_pool + 4 ((BOOT_HOOK_VA + 8) | 1)
+
+    lit_va = tb.label("lit_pool")
+    assert exit_va % 4 == 0 and defer_va == exit_va + 12 and lit_va == exit_va + 32
     tb.u32(BOOT_HOOK_VA | 1)            # -> 0x0608B8F9 (Thumb)
+    tb.u32((BOOT_HOOK_VA + 8) | 1)      # -> 0x0608B901 (Thumb)
 
     code = tb.finish()
     max_len = PB4_OFF_TABLES - PB4_OFF_LOADER

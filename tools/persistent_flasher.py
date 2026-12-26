@@ -223,9 +223,10 @@ class _FlashHelperSession:
 
 
 def verify_v25_anchors(dev: _UsbServiceDevice) -> dict:
-    """Verify all 10 Always-On V2.5 anchors and inspect live PB3/PB4 RAM state."""
+    """Verify all Always-On V2.5 anchors and inspect live PB3/PB4 RAM state."""
     bundle = build_bundle()
-    for addr, stock_u16, mod_u16, label in bundle["alwaysOn"]["anchors"]:
+    anchors = bundle["alwaysOn"]["anchors"]
+    for addr, stock_u16, mod_u16, label in anchors:
         cur = read_u16(dev, addr)
         ok_vals = {stock_u16} | ({mod_u16} if mod_u16 is not None else set())
         if cur not in ok_vals:
@@ -240,7 +241,9 @@ def verify_v25_anchors(dev: _UsbServiceDevice) -> dict:
     pb4_magic = read_u32(dev, PB4_RAM_BASE + PB4_OFF_META)
     telem_rc = read_u32(dev, PB4_RAM_BASE + PB4_OFF_TELEM)
     telem_cnt = read_u32(dev, PB4_RAM_BASE + PB4_OFF_TELEM + 4)
+    telem_aux = read_u32(dev, PB4_RAM_BASE + PB4_OFF_TELEM + 12)
     return {
+        "anchors_cnt": len(anchors),
         "pb3_load": pb3_w0 == LOAD_MAGIC,
         "pb3_yipeng": pb3_magic == PB3_MAGIC,
         "pb4_load": pb4_w0 == LOAD_MAGIC,
@@ -248,6 +251,7 @@ def verify_v25_anchors(dev: _UsbServiceDevice) -> dict:
         "pb4_ran": pb4_ran,
         "telem_rc": telem_rc,
         "telem_cnt": telem_cnt,
+        "telem_aux": telem_aux,
     }
 
 
@@ -294,10 +298,11 @@ def main() -> int:
     try:
         info = verify_v25_anchors(dev)
         print(
-            f"[V2.5 OK] 10/10 Always-On anchors verified | "
+            f"[V2.5 OK] {info['anchors_cnt']}/{info['anchors_cnt']} Always-On anchors verified | "
             f"PB3={'YiPeng' if info['pb3_yipeng'] else 'stock'} | "
             f"PB4={'YiPeng' if info['pb4_yipeng'] else 'stock'} "
-            f"(ran={info['pb4_ran']} rc=0x{info['telem_rc']:x} cnt={info['telem_cnt']})"
+            f"(ran={info['pb4_ran']} rc=0x{info['telem_rc']:x} cnt={info['telem_cnt']} "
+            f"{'defer=' + str(info['telem_aux']) if info['telem_rc'] == 0 else 'aux=0x' + format(info['telem_aux'], 'x')})"
         )
 
         with _FlashHelperSession(dev) as sess:

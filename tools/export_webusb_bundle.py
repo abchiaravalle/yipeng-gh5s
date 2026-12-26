@@ -81,6 +81,8 @@ from tools.persistent_builder import (
     PB4_RAM_BASE,
     PB4_SIZE,
     PB4_STOCK_BSS,
+    PB5_DONE_MASK_LIT_VA,
+    PB5_DONE_MASK_VA,
     build_flash_op80_helper,
     build_pb4_boot_loader,
     make_stock_pb3_sector0,
@@ -262,6 +264,8 @@ def build_bundle() -> dict:
         [0x0695384E, 0x40BC, None, "program: postboot3 flash_addr hi"],
         [0x0695385C, 0x0000, None, "program: postboot4 flash_addr lo"],
         [0x0695385E, 0x40BE, None, "program: postboot4 flash_addr hi"],
+        [PB5_DONE_MASK_LIT_VA + 0, PB5_DONE_MASK_VA & 0xFFFF, None, "program: postboot5 done mask lo"],
+        [PB5_DONE_MASK_LIT_VA + 2, (PB5_DONE_MASK_VA >> 16) & 0xFFFF, None, "program: postboot5 done mask hi"],
     ]
 
     return {

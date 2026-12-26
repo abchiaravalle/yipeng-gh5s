@@ -1903,8 +1903,8 @@
     const maxBlk = BUNDLE.installer.maxBlockBytes;
     const tStart = performance.now();
 
-    // 1. Verify all 10 Always-On V2.5 anchors in RAM before staging a single byte
-    setProgress(5, "Verifying 10 Always-On GH5S V2.5 flash & boot anchors…");
+    // 1. Verify all Always-On V2.5 anchors in RAM before staging a single byte
+    setProgress(5, `Verifying ${ao.anchors.length} Always-On GH5S V2.5 flash & boot anchors…`);
     for (const [addr, stockU16, modU16, label] of ao.anchors) {
       const cur = await cam.readU16(addr >>> 0);
       const okMod = modU16 !== null && modU16 !== undefined && cur === modU16;

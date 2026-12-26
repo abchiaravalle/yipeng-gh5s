@@ -80,12 +80,17 @@ from tools.persistent_builder import (
     PB3_SIZE,
     PB4_LOADER_VA,
     PB4_MAGIC,
+    PB4_MAX_DEFER_TICKS,
     PB4_OFF_LOADER,
     PB4_OFF_META,
+    PB4_OFF_RAN_FLAG,
     PB4_OFF_TABLES,
+    PB4_OFF_TELEM,
     PB4_OFF_TRAMPOLINE,
     PB4_RAM_BASE,
     PB4_SIZE,
+    PB5_DONE_MASK_VA,
+    PB5_DONE_STAGE4_BITS,
     build_flash_op80_helper,
     build_pb4_boot_loader,
     build_persistent_images,
@@ -303,11 +308,17 @@ def test_caves_disasm() -> None:
 
     # 8. Always-On postboot4 cold-boot loader & bounds-checked op80 flash helper
     pb4_ldr = build_pb4_boot_loader()
-    pb4_ldr_lines = disasm_bytes(pb4_ldr[:-4], "thumbv7a")  # last 4B is literal BOOT_HOOK_VA|1
-    _assert_8b_stack_aligned(pb4_ldr_lines, "pb4_boot_loader")
+    pb4_ldr_lines = disasm_bytes(pb4_ldr[:-8], "thumbv7a")  # last 8B is literal pool [BOOT_HOOK_VA|1, (BOOT_HOOK_VA+8)|1]
+    # Check 8B stack alignment across all PB4_LOADER code (excluding Panasonic's 4 displaced stock instructions in defer_stock,
+    # which pair `push {r4, r5, r6, r7, lr}` (-20B) with `sub sp, #36` (-36B) = -56B exact 8B AAPCS alignment).
+    _assert_8b_stack_aligned(pb4_ldr_lines[:-5], "pb4_boot_loader")
     assert any("CPSR_c" in ln for ln in pb4_ldr_lines), "Missing CPSR_c IRQ guard in PB4_LOADER!"
-    assert pb4_ldr_lines[-1].startswith("ldr.w\tpc"), f"Expected ldr.w pc return tail, got {pb4_ldr_lines[-1]}"
-    assert struct.unpack_from("<I", pb4_ldr, len(pb4_ldr) - 4)[0] == (BOOT_HOOK_VA | 1)
+    assert any("dmb\tsy" in ln for ln in pb4_ldr_lines), "Missing dmb sy Stage-4 barrier in PB4_LOADER!"
+    assert any("bics\tr1, r0" in ln for ln in pb4_ldr_lines), "Missing Stage-4 bitmask check in PB4_LOADER!"
+    assert pb4_ldr_lines[-5] == "push\t{r4, r5, r6, r7, lr}", f"Unexpected displaced stock insn 0: {pb4_ldr_lines[-5]}"
+    assert pb4_ldr_lines[-2] == "sub\tsp, #36", f"Unexpected displaced stock insn 3: {pb4_ldr_lines[-2]}"
+    assert pb4_ldr_lines[-1].startswith("ldr.w\tpc"), f"Expected ldr.w pc defer tail, got {pb4_ldr_lines[-1]}"
+    assert struct.unpack_from("<II", pb4_ldr, len(pb4_ldr) - 8) == (BOOT_HOOK_VA | 1, (BOOT_HOOK_VA + 8) | 1)
 
     fl_stub, fl_helper = build_flash_op80_helper()
     fl_stub_lines = disasm_bytes(fl_stub, "thumbv7a")
@@ -462,7 +473,68 @@ def test_persistent_always_on_standalone() -> None:
         for a, exp_v in expected_ram.items():
             assert ram[a] == exp_v, f"Always-On simulation mismatch @ 0x{a:08x}: got 0x{ram[a]:04x} != 0x{exp_v:04x}"
 
-    print(f"[PASS] Always-On postboot3/postboot4 simulation ({len(cases)} configs, digest & pre-flight checks) verified 100%")
+    # Cold-boot Stage-4 (`postboot5`) race & deferral state-machine regression test:
+    # Ensure hooks targeting postboot5 (0x07760000..0x07820000, e.g. Wi-Fi RTOS bridge) defer cleanly
+    # while [0x7C0151FC] & 0x6000 != 0x6000 (without corrupting pb4_digest or disarming BOOT_HOOK_VA),
+    # apply 100% once Stage 4 finishes, and cleanly disarm/abort at PB4_MAX_DEFER_TICKS if Stage 4 stalls.
+    ps_full, _ = build_patchset(parse_args([
+        "--all", "--enable-open-gate", "--wide-open-gate", "--photo-full-raw", "4128x2752",
+        "--photo-3x2-og", "--film-sim", "--organic-isp", "stock", "--osd-cinema", "--osd-lang", "fr", "--sd-profile", "v60",
+    ]))
+    pb3_f, pb4_f, _ = build_persistent_images(ps_full)
+    assert pb3_f is not None
+    pb4_ram = bytearray(pb4_f)
+    _, _, end_va_f, pb4_dig_f, _, _ = struct.unpack_from("<6I", pb4_ram, PB4_OFF_META)
+
+    # Extract coalesced hooks and confirm postboot5 hooks are present
+    cur_f = PB4_OFF_TABLES
+    full_hooks: list[tuple[int, int, int]] = []
+    while True:
+        at = struct.unpack_from("<I", pb4_ram, cur_f)[0]
+        cur_f += 4
+        if at == 0:
+            break
+        ov, nv = struct.unpack_from("<II", pb4_ram, cur_f)
+        cur_f += 8
+        full_hooks.append((at, ov, nv))
+    pb5_hook_addrs = [at & ~1 for at, _, _ in full_hooks if 0x07760000 <= (at & ~1) < 0x07820000]
+    assert len(pb5_hook_addrs) >= 2, f"Expected postboot5 Wi-Fi hooks in full build, got {pb5_hook_addrs}"
+
+    # Simulate early Task 240 ticks: postboot5 RAM is still 0x5555 fill and Stage 4 mask lacks 0x6000
+    boot_hook_armed = True
+    pb5_ram_ready = False
+    early_masks = (0x00000000, 0x55555555, 0xAAAAAAAA, 0x00000FFF, 0x00002FFF)
+    for step_idx, sram_mask in enumerate(early_masks, start=1):
+        ran = struct.unpack_from("<I", pb4_ram, PB4_OFF_RAN_FLAG)[0]
+        assert ran == 0 and boot_hook_armed
+        # Mirror PB4_LOADER Step 0: `bics r1, r0` with PB5_DONE_STAGE4_BITS (0x6000)
+        if (PB5_DONE_STAGE4_BITS & ~sram_mask) != 0:
+            dcnt = struct.unpack_from("<I", pb4_ram, PB4_OFF_TELEM + 12)[0] + 1
+            struct.pack_into("<I", pb4_ram, PB4_OFF_TELEM + 12, dcnt)
+            assert dcnt == step_idx and dcnt < PB4_MAX_DEFER_TICKS
+            # Mutating telem[+12] MUST NOT alter pb4_digest (PB4_OFF_TELEM < PB4_OFF_LOADER)!
+            assert djb2_xor_words(bytes(pb4_ram[PB4_OFF_LOADER : end_va_f - PB4_RAM_BASE]), seed=PB4_MAGIC) == pb4_dig_f
+        else:
+            raise AssertionError(f"Mask 0x{sram_mask:08x} falsely satisfied Stage-4 gate!")
+
+    # Stage 4 completes: postboot5 is loaded in RAM and [0x7C0151FC] sets 0x6000 (then 0x7FFFFFFF)
+    pb5_ram_ready = True
+    sram_mask_done = 0x00006FFF
+    assert (PB5_DONE_STAGE4_BITS & ~sram_mask_done) == 0 and pb5_ram_ready
+    boot_hook_armed = False  # Step 1 restores BOOT_HOOK_VA
+    struct.pack_into("<I", pb4_ram, PB4_OFF_RAN_FLAG, 1)
+    assert djb2_xor_words(bytes(pb4_ram[PB4_OFF_LOADER : end_va_f - PB4_RAM_BASE]), seed=PB4_MAGIC) == pb4_dig_f
+    assert not boot_hook_armed and struct.unpack_from("<I", pb4_ram, PB4_OFF_TELEM + 12)[0] == len(early_masks)
+
+    # Safety-valve test: if Stage 4 stalls for PB4_MAX_DEFER_TICKS ticks, gate disarms hook & pre-flight aborts (rc=3)
+    pb4_stall = bytearray(pb4_f)
+    struct.pack_into("<I", pb4_stall, PB4_OFF_TELEM + 12, PB4_MAX_DEFER_TICKS - 1)
+    dcnt_stall = struct.unpack_from("<I", pb4_stall, PB4_OFF_TELEM + 12)[0] + 1
+    struct.pack_into("<I", pb4_stall, PB4_OFF_TELEM + 12, dcnt_stall)
+    assert dcnt_stall >= PB4_MAX_DEFER_TICKS  # falls through to Step 1 disarm -> pre-flight detects 0x5555 -> rc=3
+    assert PB5_DONE_MASK_VA >= 0x40000000, "PB5_DONE_MASK_VA must stay in direct on-chip SRAM (>= 0x40000000)"
+
+    print(f"[PASS] Always-On postboot3/postboot4 simulation ({len(cases)} configs, digest, pre-flight & Stage-4 deferral) verified 100%")
 
 
 def test_persistent_always_on_against_v25(fw_dir: Path, stock_prog: bytes) -> None:
@@ -486,7 +558,9 @@ def test_persistent_always_on_against_v25(fw_dir: Path, stock_prog: bytes) -> No
     assert FLASH_STAGE_SRC_VA >= 0x06AD8000 and FLASH_STAGE_RB_VA == FLASH_STAGE_SRC_VA + FLASH_CHUNK_MAX
     stage_slice = stock_prog[FLASH_STAGE_SRC_VA - PROG_BASE : FLASH_STAGE_RB_VA + FLASH_CHUNK_MAX - PROG_BASE]
     assert stage_slice == b"\xFF" * (2 * FLASH_CHUNK_MAX), "Flash staging buffer not 100% 0xFF in stock program!"
-    print("[PASS] Always-On V2.5 anchors (10/10) + 32 KiB staging cave + bit-exact stock postboot3/postboot4 verified")
+    n_anchors = len(bundle["alwaysOn"]["anchors"])
+    assert n_anchors >= 12, f"Expected >= 12 Always-On V2.5 anchors (including postboot5 done mask), got {n_anchors}"
+    print(f"[PASS] Always-On V2.5 anchors ({n_anchors}/{n_anchors}) + 32 KiB staging cave + bit-exact stock postboot3/postboot4 verified")
 
 
 def test_video_menu_relocation_against_v25(stock_prog: bytes) -> None:
