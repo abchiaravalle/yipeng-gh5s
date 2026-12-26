@@ -204,7 +204,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     feat.add_argument(
         "--osd-cinema",
         action="store_true",
-        help="Yi Peng OS v5.0: 5-Tab 38-Control Cinema Menu (EN/FR/ES/DE/IT) + Autonomous FHD 12-bit RAW Video (.YPR) + 1-Press High-Res Burst + Live ISP Organic Bypass + YUV Scopes + 18 Guides + SD .YP3/CFG (clean HDMI)",
+        help="Yi Peng OS v6.3: ARRI MVF-2 5-Tab 39-Control Touch Cinema Menu (EN/FR/ES/DE/IT) + Autonomous FHD 12-bit RAW Video (.YPR) + Always-On Wi-Fi Bridge + High-Res v2 + Live ISP Organic Bypass + 10-bit Scopes + 18 Guides + SD .YP3/CFG (clean HDMI)",
     )
     feat.add_argument(
         "--osd-lang",

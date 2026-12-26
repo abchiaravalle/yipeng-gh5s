@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yi Peng v5.0 — 1-Click WebUSB Custom Cinema Firmware for Panasonic Lumix GH5S (RAM &amp; Permanent Always-On)</title>
-<meta name="description" content="Install Yi Peng v5.0 open-source custom cinema firmware on Panasonic Lumix DC-GH5S (V2.5) in 1 click over Chrome/Edge WebUSB — Temporary (RAM) or Permanent Always-On. Full-Sensor 3:2 Open Gate 10-bit 4:2:2 video &amp; 14-bit RAW, Organic ISP 0-Sharp bypass, False Color, Waveform, 3D Film LUTs &amp; 24-bit LPCM.">
+<title>Yi Peng v6.3 — 1-Click WebUSB Custom Cinema Firmware for Panasonic Lumix GH5S (RAM &amp; Permanent Always-On)</title>
+<meta name="description" content="Install Yi Peng v6.3 open-source custom cinema firmware on Panasonic Lumix DC-GH5S (V2.5) in 1 click over Chrome/Edge WebUSB — Temporary (RAM) or Permanent Always-On. Full-Sensor 3:2 Open Gate 10-bit 4:2:2 video &amp; 14-bit RAW, Autonomous FHD 12-bit RAW video, Organic ISP 0-Sharp bypass, 10-bit Scopes, 3D Film LUTs, Wi-Fi Studio &amp; 24-bit LPCM.">
 <meta name="keywords" content="Lumix GH5S custom firmware, GH5S hack, GH5S Open Gate, GH5S 3:2 Open Gate, Panasonic GH5S mod, Yi Peng GH5S, GH5S WebUSB installer, GH5S False Color, GH5S Waveform, GH5S 3D LUT, GH5S 24-bit LPCM, GH5S V-Log L sharpening bypass">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://d3n3m4.github.io/yipeng-gh5s/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yi Peng — Open-Source GH5S Cinema Firmware">
-<meta property="og:title" content="Yi Peng v5.0 — 1-Click WebUSB Cinema Firmware for Lumix GH5S (RAM &amp; Permanent Always-On)">
+<meta property="og:title" content="Yi Peng v6.3 — 1-Click WebUSB Cinema Firmware for Lumix GH5S (RAM &amp; Permanent Always-On)">
 <meta property="og:description" content="Full-Sensor 3:2 Open Gate 10-bit 4:2:2 &amp; 14-bit RAW, Permanent Always-On without .UPD files, Organic ISP 0-Sharp, False Color, Waveform, 3D Film LUTs &amp; 24-bit LPCM — installable in 1 click from Chrome/Edge.">
 <meta property="og:url" content="https://d3n3m4.github.io/yipeng-gh5s/">
 <meta property="og:image" content="https://d3n3m4.github.io/yipeng-gh5s/media/yipeng-hero.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Yi Peng v5.0 — 1-Click WebUSB Cinema Firmware for Lumix GH5S">
+<meta name="twitter:title" content="Yi Peng v6.3 — 1-Click WebUSB Cinema Firmware for Lumix GH5S">
 <meta name="twitter:description" content="Temporary (RAM) &amp; Permanent Always-On custom firmware for Panasonic Lumix GH5S (V2.5): 3:2 Open Gate, Organic ISP 0-Sharp, False Color, Waveform, 3D Film LUTs &amp; 24-bit LPCM.">
 <meta name="twitter:image" content="https://d3n3m4.github.io/yipeng-gh5s/media/yipeng-hero.jpg">
 <script type="application/ld+json">
@@ -25,7 +25,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Yi Peng Cinema Firmware for Panasonic Lumix DC-GH5S",
-  "softwareVersion": "5.0",
+  "softwareVersion": "6.3",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Windows, macOS, Linux, Android (Chrome / Edge WebUSB)",
   "url": "https://d3n3m4.github.io/yipeng-gh5s/",
@@ -566,8 +566,8 @@
       <label class="opt">
         <input type="checkbox" id="optOsd" checked>
         <span>
-          <span class="title">Yi Peng Cinema OS v5.0 (Fn4 / Q.MENU)</span>
-          <span class="desc">38 live controls across 5 scrollable tabs + ★ Favorites: Autonomous FHD 12-bit RAW Video (1080p &amp; centered 800p 2.40 Scope .YPR to exFAT SD), Live Codec/Quality (ALL-I ↔ LongG &amp; RAW/JPG), 1-Press High-Res RAW Burst, Live ISP Detail Bypass, YUV False Color (V-Log L &amp; Rec.709), 60 fps Luma Waveform, Live WB, 18 Cinema / OG / M43 Guides, [DISP] Spotlight Help &amp; 86% Naked SET Preview</span>
+          <span class="title">Yi Peng Cinema OS v6.3 (Fn4 / Q.MENU)</span>
+          <span class="desc">39 live controls across 5 scrollable tabs + ★ HOME Cockpit (ARRI MVF-2 touch UI): Autonomous FHD 12-bit RAW Video (1080p &amp; centered 800p 2.40 Scope .YPR with live AE/WB to exFAT SD), Always-On Wi-Fi RTOS Bridge, Separate Video/Photo Aspect, Live Codec/Quality (ALL-I ↔ LongG &amp; RAW/JPG), 1-Press High-Res RAW Burst v2, Live ISP Detail Bypass, 10-bit MEMOCON False Color &amp; 60 fps Luma Waveform, Live WB, 18 Cinema / OG / M43 Guides, [DISP] Spotlight Help &amp; 86% Naked SET Preview</span>
         </span>
       </label>
       <label class="opt" id="wrap1x1">
@@ -745,7 +745,7 @@
   const STUB_SESSION_KEY = "yipeng_v25_orig_stub_hex";
 
   const KNOWN_OSD_MAGICS = new Map([
-    [0x59503530, "v5.0"],
+    [0x59503530, "v5.0–v6.3"],
     [0x59503442, "v4.9"], [0x59503441, "v4.9-pre2"], [0x59503439, "v4.9-pre"],
     [0x59503438, "v4.8"], [0x59503437, "v4.7"], [0x59503436, "v4.6"],
     [0x59503435, "v4.5"], [0x59503434, "v4.4"], [0x59503432, "v4.2"],

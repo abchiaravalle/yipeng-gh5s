@@ -271,7 +271,7 @@ def build_bundle() -> dict:
     return {
         "schema": 2,
         "name": "Yi Peng Cinema Firmware",
-        "version": "v5.0",
+        "version": "v6.3",
         "target": "Panasonic Lumix DC-GH5S (V2.5)",
         "usb": {
             "vid": 0x04DA,
